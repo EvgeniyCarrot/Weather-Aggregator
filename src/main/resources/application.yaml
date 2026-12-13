@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: weather_aggregator
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: info
+    weather_aggregator: DEBUG
