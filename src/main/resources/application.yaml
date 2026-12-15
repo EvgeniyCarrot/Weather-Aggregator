@@ -18,3 +18,11 @@ logging:
   level:
     root: info
     weather_aggregator: DEBUG
+
+weather:
+  providers:
+    open-meteo:
+      weather-base-url: https://api.open-meteo.com
+      geocoding-base-url: https://geocoding-api.open-meteo.com
+      connect-timeout: 1s
+      read-timeout: 2s
