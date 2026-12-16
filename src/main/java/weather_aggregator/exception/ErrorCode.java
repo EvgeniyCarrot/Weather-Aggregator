@@ -1,0 +1,11 @@
+package weather_aggregator.exception;
+
+public enum ErrorCode {
+    INVALID_CITY,
+    MISSING_REQUEST_PARAMETER,
+    VALIDATION_FAILED,
+    CITY_NOT_FOUND,
+    PROVIDER_UNAVAILABLE,
+    INTERNAL_SERVER_ERROR,
+    REQUEST_ERROR
+}
