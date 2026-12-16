@@ -1,6 +1,14 @@
 spring:
   application:
     name: weather_aggregator
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      client-type: lettuce
+      connect-timeout: 500ms
+      timeout: 500ms
 
 server:
   port: 8080
@@ -9,10 +17,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, metrics
+        include: health, metrics, info
   endpoint:
     health:
       show-details: never
+      show-components: always
+      probes:
+        enabled: true
 
 logging:
   level:
@@ -26,3 +37,13 @@ weather:
       geocoding-base-url: https://geocoding-api.open-meteo.com
       connect-timeout: 1s
       read-timeout: 2s
+
+app:
+  cache:
+    weather:
+      soft-ttl: 10m
+      hard-ttl: 24h
+
+    geocoding:
+      soft-ttl: 24h
+      hard-ttl: 7d

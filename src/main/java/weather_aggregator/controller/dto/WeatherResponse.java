@@ -12,6 +12,7 @@ public record WeatherResponse(
         int humidity,
         double windSpeed,
         WeatherSource provider,
-        Instant observedAt
+        Instant observedAt,
+        CacheInfoResponse cache
 ) {
 }

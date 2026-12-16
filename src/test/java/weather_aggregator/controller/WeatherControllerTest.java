@@ -10,11 +10,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import weather_aggregator.cache.model.CacheResult;
 import weather_aggregator.controller.mapper.WeatherResponseMapper;
 import weather_aggregator.exception.CityNotFoundException;
 import weather_aggregator.exception.ErrorCode;
 import weather_aggregator.exception.InvalidCityException;
 import weather_aggregator.exception.ProviderUnavailableException;
+import weather_aggregator.model.DataOrigin;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
 import weather_aggregator.model.WeatherSource;
@@ -50,15 +52,18 @@ public class WeatherControllerTest {
                     13.41053
             );
 
-    private static final WeatherData BERLIN_WEATHER =
-            new WeatherData(
-                    BERLIN,
-                    5.2,
-                    2.1,
-                    78,
-                    3.5,
-                    WeatherSource.OPEN_METEO,
-                    Instant.parse("2026-12-15T08:00:00Z")
+    private static final CacheResult<WeatherData> BERLIN_WEATHER =
+            new CacheResult<WeatherData>(
+                    new WeatherData(
+                        BERLIN,
+                        5.2,
+                        2.1,
+                        78,
+                        3.5,
+                        WeatherSource.OPEN_METEO,
+                        Instant.parse("2026-12-15T08:00:00Z")
+                    ),
+                    DataOrigin.CACHE
             );
 
     @Test

@@ -1,20 +1,27 @@
 package weather_aggregator.service;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import weather_aggregator.cache.CacheAsideExecutor;
+import weather_aggregator.cache.GeocodingCache;
+import weather_aggregator.cache.model.CacheResult;
+import weather_aggregator.config.CacheProperties;
 import weather_aggregator.exception.CityNotFoundException;
 import weather_aggregator.exception.InvalidCityException;
 import weather_aggregator.integration.geocoding.GeocodingProvider;
 import weather_aggregator.model.Location;
 import weather_aggregator.validation.CityNameRules;
 
+import java.util.List;
+
 @Service
+@RequiredArgsConstructor
 public class GeocodingService {
 
     private final GeocodingProvider geocodingProvider;
-
-    public GeocodingService(GeocodingProvider geocodingProvider) {
-        this.geocodingProvider = geocodingProvider;
-    }
+    private final GeocodingCache geocodingCache;
+    private final CacheAsideExecutor cacheAsideExecutor;
+    private final CacheProperties cacheProperties;
 
     public Location resolveLocation(String city) {
 
@@ -22,9 +29,11 @@ public class GeocodingService {
             throw new InvalidCityException();
         }
 
-        String normalizedCity = CityNameRules.normalizeCityName(city);
+        String normalizedCity =
+                CityNameRules.normalizeCityName(city);
 
-        var locations = geocodingProvider.search(normalizedCity);
+        var locations = searchWithOrigin(normalizedCity)
+                .data();
 
         if (locations.isEmpty()) {
             throw new CityNotFoundException(normalizedCity);
@@ -38,5 +47,24 @@ public class GeocodingService {
                 )
                 .findFirst()
                 .orElseGet(locations::getFirst);
+    }
+
+    private CacheResult<List<Location>> searchWithOrigin(
+            String normalizedCity
+    ) {
+
+        return cacheAsideExecutor.execute(
+
+                cacheProperties.geocoding(),
+
+                () -> geocodingCache.find(normalizedCity),
+
+                () -> geocodingProvider.search(normalizedCity),
+
+                locations -> geocodingCache.save(
+                        normalizedCity,
+                        locations
+                )
+        );
     }
 }

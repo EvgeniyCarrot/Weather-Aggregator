@@ -2,7 +2,9 @@ package weather_aggregator.controller.mapper;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import weather_aggregator.cache.model.CacheResult;
 import weather_aggregator.controller.dto.WeatherResponse;
+import weather_aggregator.model.DataOrigin;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
 import weather_aggregator.model.WeatherSource;
@@ -27,15 +29,18 @@ public class WeatherResponseMapperTest {
                     13.41053
             );
 
-    private static final WeatherData WEATHER_DATA =
-            new WeatherData(
-                    BERLIN,
-                    5.2,
-                    2.1,
-                    78,
-                    3.5,
-                    WeatherSource.OPEN_METEO,
-                    OBSERVED_AT
+    private static final CacheResult<WeatherData> WEATHER_DATA =
+            new CacheResult<WeatherData>(
+                    new WeatherData(
+                            BERLIN,
+                            5.2,
+                            2.1,
+                            78,
+                            3.5,
+                            WeatherSource.OPEN_METEO,
+                            Instant.parse("2026-12-15T08:00:00Z")
+                    ),
+                    DataOrigin.PROVIDER
             );
 
     @Test
@@ -60,20 +65,23 @@ public class WeatherResponseMapperTest {
         assertThatNullPointerException()
                 .isThrownBy(() ->
                         weatherResponseMapper.toWeatherResponse(null))
-                .withMessage("Weather data must mot be null");
+                .withMessage("Weather data must not be null");
     }
 
     @Test
     @DisplayName("Тест проверяет корректность передачи нулевых и отрицательных значений")
     void shouldPreserveZeroAndNegativeWeatherValues() {
-        WeatherData weatherData = new WeatherData(
-                BERLIN,
-                -10.0,
-                -15.0,
-                80,
-                0.0,
-                WeatherSource.OPEN_METEO,
-                OBSERVED_AT
+        CacheResult<WeatherData> weatherData = new CacheResult<WeatherData>(
+                new WeatherData(
+                    BERLIN,
+                    -10.0,
+                    -15.0,
+                    80,
+                    0.0,
+                    WeatherSource.OPEN_METEO,
+                    OBSERVED_AT
+                ),
+                DataOrigin.STALE_CACHE
         );
 
         var response = weatherResponseMapper.toWeatherResponse(weatherData);

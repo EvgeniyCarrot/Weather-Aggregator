@@ -1,6 +1,8 @@
 package weather_aggregator.controller.mapper;
 
 import org.springframework.stereotype.Component;
+import weather_aggregator.cache.model.CacheResult;
+import weather_aggregator.controller.dto.CacheInfoResponse;
 import weather_aggregator.controller.dto.WeatherResponse;
 import weather_aggregator.model.WeatherData;
 
@@ -9,9 +11,12 @@ import java.util.Objects;
 @Component
 public class WeatherResponseMapper {
 
-    public WeatherResponse toWeatherResponse(WeatherData weatherData) {
+    public WeatherResponse toWeatherResponse(CacheResult<WeatherData> result) {
 
-        Objects.requireNonNull(weatherData, "Weather data must mot be null");
+        Objects.requireNonNull(result, "Weather data must not be null");
+
+        WeatherData weatherData = result.data();
+        CacheInfoResponse cache = CacheInfoResponse.from(result);
 
         return new WeatherResponse(
                 weatherData.location().city(),
@@ -21,7 +26,8 @@ public class WeatherResponseMapper {
                 weatherData.humidity(),
                 weatherData.windSpeed(),
                 weatherData.weatherSource(),
-                weatherData.observedAt()
+                weatherData.observedAt(),
+                cache
         );
     }
 }
