@@ -1,52 +1,42 @@
 package weather_aggregator.integration.openmeteo;
 
 import org.springframework.stereotype.Component;
-import weather_aggregator.exception.ProviderUnavailableException;
-import weather_aggregator.integration.openmeteo.dto.OpenMeteoCurrentWeatherDto;
+import weather_aggregator.exception.ProviderFailureType;
+import weather_aggregator.exception.WeatherProviderException;
+import weather_aggregator.integration.WeatherDataFactory;
 import weather_aggregator.integration.openmeteo.dto.OpenMeteoWeatherResponse;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
 import weather_aggregator.model.WeatherSource;
 
-import java.time.Instant;
-
 @Component
 public class OpenMeteoMapper {
 
-    public WeatherData toWeatherData(OpenMeteoWeatherResponse currentWeatherResponse,
-                                     Location location) {
-        if (currentWeatherResponse == null || currentWeatherResponse.openMeteoCurrentWeatherDto() == null) {
-            throw new ProviderUnavailableException("Current Open-Meteo response is missing");
+    public WeatherData toWeatherData(
+            OpenMeteoWeatherResponse response,
+            Location location
+    ) {
+
+        if (response == null
+                || response.openMeteoCurrentWeatherDto() == null) {
+
+            throw new WeatherProviderException(
+                    WeatherSource.OPEN_METEO,
+                    ProviderFailureType.INVALID_RESPONSE,
+                    "Current Open-Meteo response is missing"
+            );
         }
 
-        OpenMeteoCurrentWeatherDto currentWeatherDto = currentWeatherResponse.openMeteoCurrentWeatherDto();
+        var current = response.openMeteoCurrentWeatherDto();
 
-        validate(currentWeatherDto);
-
-        return new WeatherData(location,
-                currentWeatherDto.temperature(),
-                currentWeatherDto.feelsLike(),
-                currentWeatherDto.humidity(),
-                currentWeatherDto.windSpeed(),
-                WeatherSource.OPEN_METEO,
-                Instant.ofEpochSecond(currentWeatherDto.time()));
-    }
-
-    private void validate(OpenMeteoCurrentWeatherDto current) {
-
-        if (current.time() == null ||
-                current.temperature() == null ||
-                !Double.isFinite(current.temperature()) ||
-                current.feelsLike() == null ||
-                !Double.isFinite(current.feelsLike()) ||
-                current.humidity() == null ||
-                !Double.isFinite(current.humidity()) ||
-                current.humidity() > 100 ||
-                current.humidity() < 0 ||
-                current.windSpeed() == null ||
-                !Double.isFinite(current.windSpeed()) ||
-                current.windSpeed() < 0) {
-            throw new ProviderUnavailableException("Invalid Open-Meteo weather data");
-        }
+        return WeatherDataFactory.create(
+                location,
+                current.temperature(),
+                current.feelsLike(),
+                current.humidity(),
+                current.windSpeed(),
+                current.time(),
+                WeatherSource.OPEN_METEO
+        );
     }
 }

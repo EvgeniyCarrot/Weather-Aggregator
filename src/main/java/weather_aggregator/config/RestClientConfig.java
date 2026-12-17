@@ -1,41 +1,57 @@
 package weather_aggregator.config;
 
-import jakarta.validation.constraints.NotNull;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-import java.net.URI;
-import java.net.http.HttpClient;
+import weather_aggregator.config.http.RestClientFactory;
 
 @Configuration(proxyBeanMethods = false)
 public class RestClientConfig {
 
     @Bean
-    public RestClient openMeteoWeatherRestClient(RestClient.Builder builder,
-                                                 OpenMeteoProperties openMeteoProperties) {
-        return createRestClient(builder, openMeteoProperties.weatherBaseUrl(), openMeteoProperties);
+    public RestClient openMeteoWeatherRestClient(
+            RestClientFactory factory,
+            OpenMeteoProperties properties
+    ) {
+
+        return factory.create(
+                properties.weatherBaseUrl(),
+                properties.connectTimeout(),
+                properties.readTimeout()
+        );
     }
 
     @Bean
-    public RestClient openMeteoGeocodingRestClient(RestClient.Builder builder,
-                                                   OpenMeteoProperties openMeteoProperties) {
-        return createRestClient(builder, openMeteoProperties.geocodingBaseUrl(), openMeteoProperties);
+    public RestClient openMeteoGeocodingRestClient(
+            RestClientFactory factory,
+            OpenMeteoProperties properties
+    ) {
+
+        return factory.create(
+                properties.geocodingBaseUrl(),
+                properties.connectTimeout(),
+                properties.readTimeout()
+        );
     }
 
-    private RestClient createRestClient(RestClient.Builder builder,
-                                        @NotNull URI uri,
-                                        OpenMeteoProperties openMeteoProperties) {
-        var httpClient = HttpClient
-                .newBuilder()
-                .connectTimeout(openMeteoProperties.connectTimeout())
-                .build();
+    @Bean
+    @ConditionalOnProperty(
+            prefix = "app.openweather",
+            name = "enabled",
+            havingValue = "true",
+            matchIfMissing = false
+    )
+    public RestClient openWeatherRestClient(
+            RestClientFactory factory,
+            OpenWeatherProperties properties
+    ) {
 
-        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
-
-        requestFactory.setReadTimeout(openMeteoProperties.readTimeout());
-
-        return builder.baseUrl(uri.toString()).requestFactory(requestFactory).build();
+        return factory.create(
+                properties.getBaseUrl(),
+                properties.getConnectTimeout(),
+                properties.getReadTimeout()
+        );
     }
 }

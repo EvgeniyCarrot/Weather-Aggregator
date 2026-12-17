@@ -18,7 +18,7 @@ import weather_aggregator.config.CacheProperties;
 import weather_aggregator.exception.CityNotFoundException;
 import weather_aggregator.exception.InvalidCityException;
 import weather_aggregator.exception.ProviderUnavailableException;
-import weather_aggregator.integration.WeatherProvider;
+import weather_aggregator.integration.WeatherGateway;
 import weather_aggregator.model.DataOrigin;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
@@ -77,7 +77,7 @@ class WeatherServiceTest {
     private GeocodingService geocodingService;
 
     @Mock
-    private WeatherProvider weatherProvider;
+    private WeatherGateway weatherGateway;
 
     @Mock
     private WeatherCache weatherCache;
@@ -113,7 +113,7 @@ class WeatherServiceTest {
 
         weatherService = new WeatherService(
                 geocodingService,
-                weatherProvider,
+                weatherGateway,
                 weatherCache,
                 cacheAsideExecutor,
                 cacheProperties
@@ -134,7 +134,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.empty());
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenReturn(FRESH_WEATHER);
 
             var result = weatherService.getWeatherData(CITY);
@@ -150,7 +150,7 @@ class WeatherServiceTest {
 
             verify(geocodingService).resolveLocation(CITY);
             verify(weatherCache).find(BERLIN);
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
             verify(weatherCache).save(BERLIN, FRESH_WEATHER);
         }
 
@@ -164,7 +164,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.empty());
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenReturn(FRESH_WEATHER);
 
             weatherService.getWeatherData(CITY);
@@ -172,7 +172,7 @@ class WeatherServiceTest {
             InOrder order = inOrder(
                     geocodingService,
                     weatherCache,
-                    weatherProvider
+                    weatherGateway
             );
 
             order.verify(geocodingService)
@@ -181,7 +181,7 @@ class WeatherServiceTest {
             order.verify(weatherCache)
                     .find(BERLIN);
 
-            order.verify(weatherProvider)
+            order.verify(weatherGateway)
                     .getWeatherData(BERLIN);
 
             order.verify(weatherCache)
@@ -190,7 +190,7 @@ class WeatherServiceTest {
             verifyNoMoreInteractions(
                     geocodingService,
                     weatherCache,
-                    weatherProvider
+                    weatherGateway
             );
         }
     }
@@ -229,7 +229,7 @@ class WeatherServiceTest {
             verify(geocodingService).resolveLocation(CITY);
             verify(weatherCache).find(BERLIN);
 
-            verifyNoInteractions(weatherProvider);
+            verifyNoInteractions(weatherGateway);
 
             verify(weatherCache, never())
                     .save(any(), any());
@@ -251,7 +251,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(staleEntry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenReturn(FRESH_WEATHER);
 
             var result = weatherService.getWeatherData(CITY);
@@ -266,7 +266,7 @@ class WeatherServiceTest {
             assertThat(result.cached()).isFalse();
             assertThat(result.stale()).isFalse();
 
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache).save(
                     BERLIN,
@@ -293,7 +293,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(expiredEntry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenReturn(FRESH_WEATHER);
 
             var result = weatherService.getWeatherData(CITY);
@@ -304,7 +304,7 @@ class WeatherServiceTest {
             assertThat(result.origin())
                     .isEqualTo(DataOrigin.PROVIDER);
 
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache).save(
                     BERLIN,
@@ -328,7 +328,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(entry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenReturn(FRESH_WEATHER);
 
             var result = weatherService.getWeatherData(CITY);
@@ -339,7 +339,7 @@ class WeatherServiceTest {
             assertThat(result.origin())
                     .isEqualTo(DataOrigin.PROVIDER);
 
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache).save(
                     BERLIN,
@@ -370,7 +370,7 @@ class WeatherServiceTest {
             verify(geocodingService).resolveLocation(city);
 
             verifyNoInteractions(
-                    weatherProvider,
+                    weatherGateway,
                     weatherCache
             );
         }
@@ -395,7 +395,7 @@ class WeatherServiceTest {
             verify(geocodingService).resolveLocation(city);
 
             verifyNoInteractions(
-                    weatherProvider,
+                    weatherGateway,
                     weatherCache
             );
         }
@@ -418,7 +418,7 @@ class WeatherServiceTest {
             verify(geocodingService).resolveLocation(city);
 
             verifyNoInteractions(
-                    weatherProvider,
+                    weatherGateway,
                     weatherCache
             );
         }
@@ -442,7 +442,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.empty());
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenThrow(exception);
 
             assertThatThrownBy(() ->
@@ -451,7 +451,7 @@ class WeatherServiceTest {
 
             verify(geocodingService).resolveLocation(CITY);
             verify(weatherCache).find(BERLIN);
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache, never())
                     .save(any(), any());
@@ -477,7 +477,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(staleEntry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenThrow(exception);
 
             var result = weatherService.getWeatherData(CITY);
@@ -494,7 +494,7 @@ class WeatherServiceTest {
             assertThat(result.data().weatherSource())
                     .isEqualTo(WeatherSource.OPEN_METEO);
 
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache, never())
                     .save(any(), any());
@@ -520,14 +520,14 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(expiredEntry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenThrow(exception);
 
             assertThatThrownBy(() ->
                     weatherService.getWeatherData(CITY)
             ).isSameAs(exception);
 
-            verify(weatherProvider).getWeatherData(BERLIN);
+            verify(weatherGateway).getWeatherData(BERLIN);
 
             verify(weatherCache, never())
                     .save(any(), any());
@@ -553,7 +553,7 @@ class WeatherServiceTest {
             when(weatherCache.find(BERLIN))
                     .thenReturn(Optional.of(staleEntry));
 
-            when(weatherProvider.getWeatherData(BERLIN))
+            when(weatherGateway.getWeatherData(BERLIN))
                     .thenThrow(exception);
 
             assertThatThrownBy(() ->

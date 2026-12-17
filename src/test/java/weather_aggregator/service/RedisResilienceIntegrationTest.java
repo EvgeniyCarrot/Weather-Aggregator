@@ -29,7 +29,9 @@ import org.testcontainers.utility.DockerImageName;
 import weather_aggregator.cache.key.CacheKeyFactory;
 import weather_aggregator.cache.policy.CachePolicy;
 import weather_aggregator.cache.redis.RedisCacheStorage;
+import weather_aggregator.exception.ProviderFailureType;
 import weather_aggregator.exception.ProviderUnavailableException;
+import weather_aggregator.exception.WeatherProviderException;
 import weather_aggregator.integration.WeatherProvider;
 import weather_aggregator.integration.geocoding.GeocodingProvider;
 import weather_aggregator.model.Location;
@@ -259,8 +261,10 @@ public class RedisResilienceIntegrationTest {
 
         when(weather.getWeatherData(BERLIN))
                 .thenThrow(
-                        new ProviderUnavailableException(
-                                "Weather timeout"
+                        new WeatherProviderException(
+                                WeatherSource.OPEN_METEO,
+                                ProviderFailureType.TIMEOUT,
+                                "Open-Meteo request timed out"
                         )
                 );
 

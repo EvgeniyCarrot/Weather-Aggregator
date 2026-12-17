@@ -83,11 +83,7 @@ public class OpenMeteoClientTest {
 
         assertThatThrownBy(
                 () -> client.getWeatherData(location)
-        ).isInstanceOf(ProviderUnavailableException.class)
-                .hasCauseInstanceOf(
-                        org.springframework.web.client
-                                .HttpServerErrorException.class
-                );
+        ).isInstanceOf(ProviderUnavailableException.class);
 
         mockServer.verify();
     }

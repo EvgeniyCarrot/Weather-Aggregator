@@ -6,7 +6,7 @@ import weather_aggregator.cache.CacheAsideExecutor;
 import weather_aggregator.cache.WeatherCache;
 import weather_aggregator.cache.model.CacheResult;
 import weather_aggregator.config.CacheProperties;
-import weather_aggregator.integration.WeatherProvider;
+import weather_aggregator.integration.WeatherGateway;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
 
@@ -15,7 +15,7 @@ import weather_aggregator.model.WeatherData;
 public class WeatherService {
 
     private final GeocodingService geocodingService;
-    private final WeatherProvider weatherProvider;
+    private final WeatherGateway weatherGateway;
     private final WeatherCache weatherCache;
     private final CacheAsideExecutor cacheAsideExecutor;
     private final CacheProperties cacheProperties;
@@ -37,7 +37,7 @@ public class WeatherService {
 
                 () -> weatherCache.find(location),
 
-                () -> weatherProvider.getWeatherData(location),
+                () -> weatherGateway.getWeatherData(location),
 
                 weatherData -> weatherCache.save(
                         location,
