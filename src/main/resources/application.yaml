@@ -61,3 +61,28 @@ app:
     failure-rate-threshold: 50
     wait-duration-in-open-state: 30s
     permitted-number-of-calls-in-half-open-state: 3
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+    display-request-duration: true
+    display-operation-id: true
+
+    doc-expansion: full
+    default-models-expand-depth: 1
+    default-model-expand-depth: 2
+    default-model-rendering: example
+
+    deep-linking: true
+    show-common-extensions: true
+
+    disable-swagger-default-url: true
+
+    supported-submit-methods:
+      - get

@@ -35,3 +35,26 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local configuration
+application-local.yaml
+application-local.yml
+application-local.properties
+
+# Security
+*.pem
+*.key
+*.p12
+*.jks
+
+# Logs
+*.log
+logs/
+
+# macOS
+.DS_Store
