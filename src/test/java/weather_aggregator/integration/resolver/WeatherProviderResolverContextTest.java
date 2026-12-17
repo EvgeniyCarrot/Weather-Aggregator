@@ -5,12 +5,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.web.client.RestClient;
 import weather_aggregator.config.OpenWeatherProperties;
+import weather_aggregator.config.WeatherCircuitBreakerConfiguration;
 import weather_aggregator.integration.WeatherGateway;
 import weather_aggregator.integration.WeatherProvider;
 import weather_aggregator.integration.openmeteo.OpenMeteoClient;
 import weather_aggregator.integration.openmeteo.OpenMeteoMapper;
 import weather_aggregator.integration.openweather.OpenWeatherClient;
 import weather_aggregator.integration.openweather.OpenWeatherMapper;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakerExecutor;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakers;
 import weather_aggregator.model.WeatherSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,11 +23,21 @@ class WeatherProviderResolverContextTest {
     private final ApplicationContextRunner contextRunner =
             new ApplicationContextRunner()
                     .withUserConfiguration(
+                            WeatherCircuitBreakerConfiguration.class,
+                            WeatherCircuitBreakers.class,
+                            WeatherCircuitBreakerExecutor.class,
                             WeatherProviderResolver.class,
                             OpenWeatherClient.class,
                             OpenMeteoClient.class,
                             OpenWeatherMapper.class,
                             OpenMeteoMapper.class
+                    )
+                    .withPropertyValues(
+                            "app.circuit-breaker.sliding-window-size=10",
+                            "app.circuit-breaker.minimum-number-of-calls=5",
+                            "app.circuit-breaker.failure-rate-threshold=50",
+                            "app.circuit-breaker.wait-duration-in-open-state=30s",
+                            "app.circuit-breaker.permitted-number-of-calls-in-half-open-state=3"
                     )
                     .withBean(
                             "openMeteoWeatherRestClient",

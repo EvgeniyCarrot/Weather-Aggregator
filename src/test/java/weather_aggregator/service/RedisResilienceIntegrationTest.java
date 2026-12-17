@@ -259,6 +259,9 @@ public class RedisResilienceIntegrationTest {
         when(geocoding.search(CITY))
                 .thenReturn(List.of(BERLIN));
 
+        when(weather.getWeatherSource())
+                .thenReturn(WeatherSource.OPEN_METEO);
+
         when(weather.getWeatherData(BERLIN))
                 .thenThrow(
                         new WeatherProviderException(
@@ -298,6 +301,9 @@ public class RedisResilienceIntegrationTest {
 
         when(geocoding.search(CITY))
                 .thenReturn(List.of(BERLIN));
+
+        when(weather.getWeatherSource())
+                .thenReturn(WeatherSource.OPEN_METEO);
 
         when(weather.getWeatherData(BERLIN))
                 .thenReturn(WEATHER);

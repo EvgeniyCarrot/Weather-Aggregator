@@ -6,6 +6,7 @@ import weather_aggregator.exception.AllWeatherProvidersUnavailableException;
 import weather_aggregator.exception.WeatherProviderException;
 import weather_aggregator.integration.WeatherGateway;
 import weather_aggregator.integration.WeatherProvider;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakerExecutor;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
 
@@ -18,9 +19,11 @@ import java.util.Objects;
 public class WeatherProviderResolver implements WeatherGateway {
 
     private final List<WeatherProvider> providers;
+    private final WeatherCircuitBreakerExecutor executor;
 
     public WeatherProviderResolver(
-            List<WeatherProvider> providers
+            List<WeatherProvider> providers,
+            WeatherCircuitBreakerExecutor executor
     ) {
 
         Objects.requireNonNull(
@@ -29,12 +32,18 @@ public class WeatherProviderResolver implements WeatherGateway {
         );
 
         if (providers.isEmpty()) {
+
             throw new IllegalStateException(
                     "At least one weather provider must be configured"
             );
         }
 
         this.providers = List.copyOf(providers);
+
+        this.executor = Objects.requireNonNull(
+                executor,
+                "Executor must not be null"
+        );
     }
 
     @Override
@@ -45,45 +54,43 @@ public class WeatherProviderResolver implements WeatherGateway {
                 "Location must not be null"
         );
 
-        List<WeatherProviderException> failures =
-                new ArrayList<>();
+        var failures = new ArrayList<WeatherProviderException>();
 
-        for (WeatherProvider provider : providers) {
+        for (var provider : providers) {
 
             try {
 
-                WeatherData weatherData = Objects.requireNonNull(
-                        provider.getWeatherData(location),
-                        "Weather provider must not return null"
+                var data = executor.execute(
+                        provider,
+                        location
                 );
 
                 if (!failures.isEmpty()) {
 
                     log.info(
-                            "Weather fallback succeeded: provider={}, failedAttempts={}",
-                            weatherData.weatherSource(),
+                            "Weather fallback succeeded: provider={}, priorFailures={}",
+                            data.weatherSource(),
                             failures.size()
                     );
                 }
 
-                return weatherData;
+                return data;
 
             } catch (WeatherProviderException e) {
 
                 failures.add(e);
 
-                log.warn(
-                        "Weather provider failed: provider={}, type={}, status={}, retryable={}",
+                log.debug(
+                        "Weather provider unavailable: provider={}, type={}, status={}",
                         e.getSource(),
                         e.getFailureType(),
-                        e.getHttpStatus(),
-                        e.isRetryable()
+                        e.getHttpStatus()
                 );
             }
         }
 
         log.warn(
-                "All weather providers failed: attempts={}",
+                "All weather providers unavailable: providers={}",
                 failures.size()
         );
 

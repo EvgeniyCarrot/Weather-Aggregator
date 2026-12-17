@@ -18,6 +18,7 @@ public enum ProviderFailureType {
     SERVER_ERROR(true),
     NON_RETRYABLE_SERVER_ERROR(false),
     INVALID_RESPONSE(false),
-    UNKNOWN(false);
+    UNKNOWN(false),
+    CIRCUIT_OPEN(false);
     private final boolean retryable;
 }

@@ -1,5 +1,7 @@
 package weather_aggregator.service;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -109,11 +111,16 @@ class WeatherFallbackCacheIntegrationTest {
     @Autowired private CacheKeyFactory keys;
     @Autowired private CacheJsonSerializer serializer;
     @Autowired private Clock clock;
+    @Autowired
+    private CircuitBreakerRegistry registry;
 
     private String key;
 
     @BeforeEach
     void prepare() throws Exception {
+        registry.getAllCircuitBreakers()
+                .forEach(CircuitBreaker::reset);
+
         primary.reset();
         fallback.reset();
 

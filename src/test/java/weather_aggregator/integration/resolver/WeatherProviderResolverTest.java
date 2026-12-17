@@ -1,5 +1,7 @@
 package weather_aggregator.integration.resolver;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,9 +15,11 @@ import weather_aggregator.exception.ProviderFailureType;
 import weather_aggregator.exception.ProviderUnavailableException;
 import weather_aggregator.exception.WeatherProviderException;
 import weather_aggregator.integration.WeatherProvider;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakerExecutor;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakerPolicy;
+import weather_aggregator.integration.resilience.WeatherCircuitBreakers;
 import weather_aggregator.model.Location;
 import weather_aggregator.model.WeatherData;
-import weather_aggregator.model.WeatherSource;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +27,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
+import static weather_aggregator.exception.ProviderFailureType.CIRCUIT_OPEN;
+import static weather_aggregator.model.WeatherSource.OPEN_METEO;
+import static weather_aggregator.model.WeatherSource.OPEN_WEATHER;
 
 @ExtendWith(MockitoExtension.class)
 class WeatherProviderResolverTest {
@@ -34,6 +41,8 @@ class WeatherProviderResolverTest {
     private WeatherProvider fallbackProvider;
 
     private WeatherProviderResolver resolver;
+    private WeatherCircuitBreakers breakers;
+    private WeatherCircuitBreakerExecutor executor;
 
     private static final Location BERLIN = new Location(
             "Berlin",
@@ -52,7 +61,7 @@ class WeatherProviderResolverTest {
                     2.1,
                     78,
                     3.5,
-                    WeatherSource.OPEN_METEO,
+                    OPEN_METEO,
                     OBSERVED_AT
             );
 
@@ -63,19 +72,40 @@ class WeatherProviderResolverTest {
                     2.4,
                     80,
                     3.8,
-                    WeatherSource.OPEN_WEATHER,
+                    OPEN_WEATHER,
                     OBSERVED_AT
             );
 
     @BeforeEach
     void setUp() {
 
-        resolver = new WeatherProviderResolver(
-                List.of(
-                        primaryProvider,
-                        fallbackProvider
+        var config = CircuitBreakerConfig.custom()
+                .slidingWindowSize(10)
+                .minimumNumberOfCalls(5)
+                .failureRateThreshold(50)
+                .ignoreException(
+                        WeatherCircuitBreakerPolicy::shouldIgnore
                 )
+                .build();
+
+        breakers = new WeatherCircuitBreakers(
+                CircuitBreakerRegistry.of(config)
         );
+
+        executor = new WeatherCircuitBreakerExecutor(
+                breakers
+        );
+
+        resolver = new WeatherProviderResolver(
+                List.of(primaryProvider, fallbackProvider),
+                executor
+        );
+
+        lenient().when(primaryProvider.getWeatherSource())
+                .thenReturn(OPEN_METEO);
+
+        lenient().when(fallbackProvider.getWeatherSource())
+                .thenReturn(OPEN_WEATHER);
     }
 
     @Test
@@ -90,7 +120,7 @@ class WeatherProviderResolverTest {
         assertThat(result).isSameAs(PRIMARY_WEATHER);
 
         assertThat(result.weatherSource())
-                .isEqualTo(WeatherSource.OPEN_METEO);
+                .isEqualTo(OPEN_METEO);
 
         verify(primaryProvider).getWeatherData(BERLIN);
 
@@ -112,9 +142,13 @@ class WeatherProviderResolverTest {
         assertThat(result).isSameAs(FALLBACK_WEATHER);
 
         assertThat(result.weatherSource())
-                .isEqualTo(WeatherSource.OPEN_WEATHER);
+                .isEqualTo(OPEN_WEATHER);
+
+        verify(primaryProvider).getWeatherSource();
 
         verify(primaryProvider).getWeatherData(BERLIN);
+
+        verify(fallbackProvider).getWeatherSource();
 
         verify(fallbackProvider).getWeatherData(BERLIN);
 
@@ -132,7 +166,7 @@ class WeatherProviderResolverTest {
     ) {
 
         var exception = new WeatherProviderException(
-                WeatherSource.OPEN_METEO,
+                OPEN_METEO,
                 failureType,
                 "Primary provider failed"
         );
@@ -159,7 +193,7 @@ class WeatherProviderResolverTest {
         var primaryFailure = primaryTimeout();
 
         var fallbackFailure = new WeatherProviderException(
-                WeatherSource.OPEN_WEATHER,
+                OPEN_WEATHER,
                 ProviderFailureType.SERVER_ERROR,
                 503,
                 "OpenWeather service unavailable"
@@ -204,7 +238,8 @@ class WeatherProviderResolverTest {
 
         var singleProviderResolver =
                 new WeatherProviderResolver(
-                        List.of(primaryProvider)
+                        List.of(primaryProvider),
+                        executor
                 );
 
         var exception = primaryTimeout();
@@ -270,7 +305,7 @@ class WeatherProviderResolverTest {
     void shouldRejectEmptyProviderList() {
 
         assertThatThrownBy(() ->
-                new WeatherProviderResolver(List.of())
+                new WeatherProviderResolver(List.of(), executor)
         )
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(
@@ -351,9 +386,95 @@ class WeatherProviderResolverTest {
     private WeatherProviderException primaryTimeout() {
 
         return new WeatherProviderException(
-                WeatherSource.OPEN_METEO,
+                OPEN_METEO,
                 ProviderFailureType.TIMEOUT,
                 "Open-Meteo request timed out"
         );
+    }
+
+    @Test
+    @DisplayName("Шестой запрос пропускает заблокированного поставщика")
+    void sixthRequestSkipsPrimaryAfterFiveTimeouts() {
+
+        when(primaryProvider.getWeatherData(BERLIN))
+                .thenThrow(timeout());
+
+        when(fallbackProvider.getWeatherData(BERLIN))
+                .thenReturn(FALLBACK_WEATHER);
+
+        for (int i = 0; i < 6; i++) {
+
+            assertThat(resolver.getWeatherData(BERLIN))
+                    .isSameAs(FALLBACK_WEATHER);
+        }
+
+        verify(primaryProvider, times(5))
+                .getWeatherData(BERLIN);
+
+        verify(fallbackProvider, times(6))
+                .getWeatherData(BERLIN);
+
+        assertThat(
+                breakers.forProvider(OPEN_METEO)
+                        .getMetrics()
+                        .getNumberOfNotPermittedCalls()
+        ).isEqualTo(1);
+    }
+
+    private WeatherProviderException timeout() {
+
+        return new WeatherProviderException(
+                OPEN_METEO,
+                ProviderFailureType.TIMEOUT,
+                "Timeout"
+        );
+    }
+
+    @Test
+    @DisplayName("Блокировка обоих поставщиков без HTTP-запросов")
+    void bothOpenProduceTwoLocalRejections() {
+
+        breakers.forProvider(OPEN_METEO)
+                .transitionToOpenState();
+
+        breakers.forProvider(OPEN_WEATHER)
+                .transitionToOpenState();
+
+        assertThatThrownBy(() ->
+                resolver.getWeatherData(BERLIN)
+        )
+                .isInstanceOfSatisfying(
+                        AllWeatherProvidersUnavailableException.class,
+                        exception -> {
+
+                            assertThat(exception.getFailures())
+                                    .extracting(
+                                            WeatherProviderException::getSource
+                                    )
+                                    .containsExactly(
+                                            OPEN_METEO,
+                                            OPEN_WEATHER
+                                    );
+
+                            assertThat(exception.getFailures())
+                                    .allSatisfy(failure -> {
+
+                                        assertThat(failure.getFailureType())
+                                                .isEqualTo(CIRCUIT_OPEN);
+
+                                        assertThat(failure.getHttpStatus())
+                                                .isNull();
+
+                                        assertThat(failure.isRetryable())
+                                                .isFalse();
+                                    });
+                        }
+                );
+
+        verify(primaryProvider, never())
+                .getWeatherData(any());
+
+        verify(fallbackProvider, never())
+                .getWeatherData(any());
     }
 }
